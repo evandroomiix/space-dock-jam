@@ -6,9 +6,9 @@ import type { Direction, DockShip, GridPoint, Ship, ShipColor } from '../game/ty
 export interface FlyingShipAnim {
   id: string;
   ship: Ship;
-  targetDockKey: string; // 'vip' | 'dock-0' | ...
+  targetDockKey: string;
   waypoints: { x: number; y: number; angle: number }[];
-  progress: number; // 0..1
+  progress: number;
   onArrive: () => void;
 }
 
@@ -50,12 +50,11 @@ interface GameCanvasProps {
 const LOGICAL_W = 440;
 const LOGICAL_H = 660;
 
-// Zone constants
-const RUNWAY_Y = 132;
-const RUNWAY_H = 88;
-const HANGAR_Y = 232;
-const HANGAR_PAD = 16;
-const HANGAR_SIZE = LOGICAL_W - HANGAR_PAD * 2; // 408
+const RUNWAY_Y = 136;
+const RUNWAY_H = 84;
+const HANGAR_Y = 230;
+const HANGAR_PAD = 14;
+const HANGAR_SIZE = LOGICAL_W - HANGAR_PAD * 2; // 412
 
 function dirToAngle(dir: Direction): number {
   switch (dir) {
@@ -88,7 +87,12 @@ function roundRectPath(
   ctx.closePath();
 }
 
-function drawGlossyShip(
+/**
+ * Chunky 3D-extruded toy-like spaceship/shuttle matching the Bus Fever Party
+ * visual clarity: soft shadow, 3D side wall, side windows, windshield,
+ * headlights, and crisp white roof arrow.
+ */
+function draw3DShip(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -106,105 +110,103 @@ function drawGlossyShip(
   ctx.translate(x, y);
   ctx.rotate(angle);
 
-  // Soft 3D drop shadow
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
-  roundRectPath(ctx, -w / 2 + 2, -h / 2 + 5, w, h, Math.min(11, w * 0.32));
+  const corner = Math.min(10, w * 0.28);
+
+  // 1. Ground contact shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  roundRectPath(ctx, -w / 2 + 3, -h / 2 + 6, w, h, corner);
   ctx.fill();
 
-  // Hint glow
   if (isHinted) {
-    ctx.shadowColor = '#fde047';
+    ctx.shadowColor = '#facc15';
     ctx.shadowBlur = 16;
   }
 
-  // Side wings / fins
-  ctx.fillStyle = theme.solid;
-  ctx.strokeStyle = theme.border;
-  ctx.lineWidth = 1.2;
-  // Left fin
-  ctx.beginPath();
-  ctx.moveTo(-w / 2 + 2, -h * 0.05);
-  ctx.lineTo(-w / 2 - 4, h * 0.25);
-  ctx.lineTo(-w / 2 - 4, h * 0.4);
-  ctx.lineTo(-w / 2 + 2, h * 0.34);
-  ctx.closePath();
+  // 2. 3D Extruded Lower Body (gives chunky 3D depth)
+  ctx.fillStyle = '#0f172a';
+  roundRectPath(ctx, -w / 2, -h / 2 + 4, w, h, corner);
   ctx.fill();
-  ctx.stroke();
-  // Right fin
-  ctx.beginPath();
-  ctx.moveTo(w / 2 - 2, -h * 0.05);
-  ctx.lineTo(w / 2 + 4, h * 0.25);
-  ctx.lineTo(w / 2 + 4, h * 0.4);
-  ctx.lineTo(w / 2 - 2, h * 0.34);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
 
-  // Main glossy hull
+  ctx.fillStyle = theme.solid;
+  ctx.globalAlpha = 0.78;
+  roundRectPath(ctx, -w / 2, -h / 2 + 4, w, h, corner);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // 3. Main Upper Body
   const grad = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
   grad.addColorStop(0, theme.border);
-  grad.addColorStop(0.55, theme.solid);
+  grad.addColorStop(0.5, theme.solid);
   grad.addColorStop(1, theme.solid);
 
   ctx.fillStyle = grad;
-  roundRectPath(ctx, -w / 2, -h / 2, w, h, Math.min(11, w * 0.32));
+  roundRectPath(ctx, -w / 2, -h / 2, w, h - 2, corner);
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = isHinted ? '#fef08a' : theme.border;
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = isHinted ? '#fef08a' : '#ffffff';
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Glossy roof bevel
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-  roundRectPath(ctx, -w / 2 + 4, -h / 2 + h * 0.24, w - 8, h * 0.64, 6);
-  ctx.fill();
+  // 4. Side Windows (left & right)
+  ctx.fillStyle = '#1e293b';
+  const winCount = h > 56 ? 3 : 2;
+  const winH = (h * 0.45) / winCount - 2;
+  for (let i = 0; i < winCount; i++) {
+    const wy = -h * 0.14 + i * (winH + 2.5);
+    ctx.fillRect(-w / 2 + 1.5, wy, 2.5, winH);
+    ctx.fillRect(w / 2 - 4, wy, 2.5, winH);
+  }
 
-  // Cockpit windshield
+  // 5. Front Windshield + Headlights
   ctx.fillStyle = '#0f172a';
-  roundRectPath(ctx, -w * 0.32, -h / 2 + 5, w * 0.64, Math.max(8, h * 0.14), 4);
+  roundRectPath(ctx, -w * 0.34, -h / 2 + 4, w * 0.68, Math.max(8, h * 0.16), 4);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Windshield reflection
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 1.5;
+  // Headlights
+  ctx.fillStyle = '#fef9c3';
   ctx.beginPath();
-  ctx.moveTo(-w * 0.18, -h / 2 + 8);
-  ctx.lineTo(w * 0.18, -h / 2 + 8);
-  ctx.stroke();
+  ctx.arc(-w * 0.28, -h / 2 + 2.5, 2.2, 0, Math.PI * 2);
+  ctx.arc(w * 0.28, -h / 2 + 2.5, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 6. Raised Roof Panel
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+  roundRectPath(ctx, -w * 0.36, -h * 0.22, w * 0.72, h * 0.58, 6);
+  ctx.fill();
 
   if (showArrow) {
-    // Crisp white directional arrow on roof
-    const aw = Math.min(11, w * 0.32);
-    const ah = Math.min(16, h * 0.22);
+    // Crisp White Arrow on Roof
+    const aw = Math.min(9.5, w * 0.3);
+    const ah = Math.min(13, h * 0.22);
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.3)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, -ah + 2);
-    ctx.lineTo(aw, -2);
-    ctx.lineTo(aw * 0.42, -2);
+    ctx.moveTo(0, -ah + 1);
+    ctx.lineTo(aw, -1);
+    ctx.lineTo(aw * 0.42, -1);
     ctx.lineTo(aw * 0.42, ah);
     ctx.lineTo(-aw * 0.42, ah);
-    ctx.lineTo(-aw * 0.42, -2);
-    ctx.lineTo(-aw, -2);
+    ctx.lineTo(-aw * 0.42, -1);
+    ctx.lineTo(-aw, -1);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   } else {
     // Docked seat indicators
     const rows = capacity / 2;
-    const seatW = Math.max(5, w * 0.22);
-    const seatH = Math.max(6, (h * 0.55) / rows - 3);
+    const seatW = Math.max(4.5, w * 0.22);
+    const seatH = Math.max(5, (h * 0.5) / rows - 2.5);
     for (let i = 0; i < capacity; i++) {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const sx = col === 0 ? -seatW - 2 : 2;
-      const sy = -h * 0.16 + row * (seatH + 3);
-      ctx.fillStyle = i < boarded ? '#ffffff' : 'rgba(15, 23, 42, 0.5)';
-      roundRectPath(ctx, sx, sy, seatW, seatH, 2.5);
+      const sx = col === 0 ? -seatW - 1.5 : 1.5;
+      const sy = -h * 0.15 + row * (seatH + 2.5);
+      ctx.fillStyle = i < boarded ? '#ffffff' : 'rgba(15, 23, 42, 0.48)';
+      roundRectPath(ctx, sx, sy, seatW, seatH, 2);
       ctx.fill();
     }
   }
@@ -213,8 +215,8 @@ function drawGlossyShip(
 }
 
 export function getDockPosition(dockKey: string, dockCount: number) {
-  const totalSlots = dockCount + 1; // VIP + regular docks
-  const slotW = 54;
+  const totalSlots = dockCount + 1;
+  const slotW = 52;
   const gap = 8;
   const totalW = totalSlots * slotW + (totalSlots - 1) * gap;
   const startX = (LOGICAL_W - totalW) / 2 + slotW / 2;
@@ -295,12 +297,12 @@ export function GameCanvas({
     let rafId = 0;
     let lastTime = performance.now();
 
-    const spawnSmoke = (x: number, y: number, color = 'rgba(255,255,255,0.8)') => {
+    const spawnSmoke = (x: number, y: number, color = 'rgba(255,255,255,0.85)') => {
       particlesRef.current.push({
         x: x + (Math.random() - 0.5) * 8,
         y: y + (Math.random() - 0.5) * 8,
-        vx: (Math.random() - 0.5) * 0.6,
-        vy: (Math.random() - 0.5) * 0.6,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
         radius: 3 + Math.random() * 4,
         color,
         alpha: 0.85,
@@ -317,120 +319,101 @@ export function GameCanvas({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      // 1. Background Spaceport Deck
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      bgGrad.addColorStop(0, '#0f172a');
-      bgGrad.addColorStop(0.35, '#1e293b');
-      bgGrad.addColorStop(1, '#0b1120');
-      ctx.fillStyle = bgGrad;
+      // 1. Bright Clean Spaceport Top + Hangar Floor (high contrast like screenshots!)
+      ctx.fillStyle = '#e2e8f0';
       roundRectPath(ctx, 0, 0, LOGICAL_W, LOGICAL_H, 20);
       ctx.fill();
 
-      // 2. Curved U-Shaped Walkway (Top)
+      // Top Plaza Background
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, LOGICAL_W, RUNWAY_Y);
+
+      // 2. Wide Curved U-Shaped Walkway (Packed 3-row crowd!)
       ctx.save();
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(46, -10);
-      ctx.lineTo(46, 56);
-      ctx.bezierCurveTo(46, 114, 120, 118, LOGICAL_W / 2, 118);
-      ctx.bezierCurveTo(LOGICAL_W - 120, 118, LOGICAL_W - 46, 114, LOGICAL_W - 46, 56);
-      ctx.lineTo(LOGICAL_W - 46, -10);
+      ctx.moveTo(52, -10);
+      ctx.lineTo(52, 56);
+      ctx.bezierCurveTo(52, 118, 128, 120, LOGICAL_W / 2, 120);
+      ctx.bezierCurveTo(LOGICAL_W - 128, 120, LOGICAL_W - 52, 118, LOGICAL_W - 52, 56);
+      ctx.lineTo(LOGICAL_W - 52, -10);
 
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 42;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 56;
       ctx.stroke();
 
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 34;
-      ctx.stroke();
-
-      // Boarding Gate
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      roundRectPath(ctx, LOGICAL_W / 2 - 26, 108, 52, 24, 6);
-      ctx.fill();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 48;
       ctx.stroke();
       ctx.restore();
 
-      // Draw Astronauts along U-track
-      const visibleQ = s.queue.slice(0, 28);
+      // Draw dense 3-lane crowd of cute astronauts along U-track
+      const visibleQ = s.queue.slice(0, 54);
       for (let rev = visibleQ.length - 1; rev >= 0; rev--) {
         const idx = rev;
         const color = visibleQ[idx];
         const theme = SHIP_COLORS[color];
-        let ax = LOGICAL_W / 2;
-        let ay = 112;
-        let scale = 1;
 
-        if (idx === 0) {
-          ay = 112 + Math.sin(now * 0.007) * 2;
-          scale = 1.15;
-        } else if (idx <= 14) {
-          const t = idx / 14;
+        const rowSlot = Math.floor(idx / 3);
+        const laneOffset = ((idx % 3) - 1) * 12; // -12, 0, +12 across the wide path
+
+        let ax = LOGICAL_W / 2 + laneOffset;
+        let ay = 114;
+
+        if (rowSlot === 0) {
+          ay = 114 + Math.sin(now * 0.008 + idx) * 1.5;
+        } else if (rowSlot <= 9) {
+          const t = rowSlot / 9;
           const angle = Math.PI * 0.5 + t * Math.PI * 0.78;
-          ax = LOGICAL_W / 2 + Math.cos(angle) * 172;
-          ay = 58 + Math.sin(angle) * 56 - (t > 0.72 ? (t - 0.72) * 145 : 0);
+          const rX = 168 + laneOffset;
+          const rY = 56 + laneOffset * 0.6;
+          ax = LOGICAL_W / 2 + Math.cos(angle) * rX;
+          ay = 58 + Math.sin(angle) * rY - (t > 0.72 ? (t - 0.72) * 145 : 0);
         } else {
-          const t = (idx - 14) / 14;
+          const t = (rowSlot - 9) / 9;
           const angle = Math.PI * 0.5 - t * Math.PI * 0.78;
-          ax = LOGICAL_W / 2 + Math.cos(angle) * 172;
-          ay = 58 + Math.sin(angle) * 56 - (t > 0.72 ? (t - 0.72) * 145 : 0);
+          const rX = 168 + laneOffset;
+          const rY = 56 + laneOffset * 0.6;
+          ax = LOGICAL_W / 2 + Math.cos(angle) * rX;
+          ay = 58 + Math.sin(angle) * rY - (t > 0.72 ? (t - 0.72) * 145 : 0);
         }
 
         ctx.save();
         ctx.translate(ax, ay);
-        ctx.scale(scale, scale);
 
-        // Suit shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
         ctx.beginPath();
-        ctx.ellipse(0, 6, 9, 5, 0, 0, Math.PI * 2);
+        ctx.arc(0, 2.5, 6.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Shoulders
-        ctx.fillStyle = theme.solid;
-        ctx.strokeStyle = theme.border;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(0, 3, 9, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Helmet
         ctx.fillStyle = theme.solid;
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.arc(0, -3, 7.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Visor
         ctx.fillStyle = '#0f172a';
-        roundRectPath(ctx, -4.5, -5.5, 9, 4.5, 2);
+        roundRectPath(ctx, -3.5, -2.5, 7, 3.2, 1.5);
         ctx.fill();
-
         ctx.restore();
       }
 
-      // Queue counter pill
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-      ctx.lineWidth = 1.2;
-      roundRectPath(ctx, LOGICAL_W / 2 - 42, 8, 84, 22, 11);
+      // Queue count pill
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      roundRectPath(ctx, LOGICAL_W / 2 - 42, 6, 84, 20, 10);
       ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '700 11px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 10.5px Inter, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${s.queue.length} na fila`, LOGICAL_W / 2, 19);
+      ctx.fillText(`${s.queue.length} na fila`, LOGICAL_W / 2, 16);
 
-      // 3. Orbital Runway Strip (Middle)
-      ctx.fillStyle = '#334155';
+      // 3. Dark Asphalt / Orbital Runway Strip (Middle)
+      ctx.fillStyle = '#475569';
       ctx.fillRect(0, RUNWAY_Y, LOGICAL_W, RUNWAY_H);
-      ctx.strokeStyle = '#64748b';
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, RUNWAY_Y);
@@ -439,7 +422,7 @@ export function GameCanvas({
       ctx.lineTo(LOGICAL_W, RUNWAY_Y + RUNWAY_H);
       ctx.stroke();
 
-      // Draw Angled Docks (VIP + regular)
+      // Angled Docks
       const totalDocks = s.docks.length;
       for (let i = 0; i <= totalDocks; i++) {
         const key = i === 0 ? 'vip' : `dock-${i - 1}`;
@@ -450,11 +433,11 @@ export function GameCanvas({
         ctx.translate(pos.x, pos.y);
         ctx.rotate(pos.angle);
 
-        ctx.fillStyle = i === 0 ? 'rgba(245, 158, 11, 0.14)' : 'rgba(15, 23, 42, 0.42)';
-        ctx.strokeStyle = i === 0 ? '#fbbf24' : 'rgba(226, 232, 240, 0.45)';
+        ctx.fillStyle = i === 0 ? 'rgba(245, 158, 11, 0.18)' : 'rgba(15, 23, 42, 0.25)';
+        ctx.strokeStyle = i === 0 ? '#fbbf24' : 'rgba(255, 255, 255, 0.55)';
         ctx.lineWidth = 2;
         if (i > 0 && !dockShip) ctx.setLineDash([5, 4]);
-        roundRectPath(ctx, -24, -34, 48, 68, 9);
+        roundRectPath(ctx, -22, -32, 44, 64, 8);
         ctx.fill();
         ctx.stroke();
         ctx.setLineDash([]);
@@ -469,12 +452,12 @@ export function GameCanvas({
         ctx.restore();
 
         if (dockShip) {
-          drawGlossyShip(
+          draw3DShip(
             ctx,
             pos.x,
             pos.y,
             26,
-            dockShip.capacity === 6 ? 54 : 44,
+            dockShip.capacity === 6 ? 50 : 42,
             pos.angle,
             dockShip.color,
             false,
@@ -489,17 +472,19 @@ export function GameCanvas({
         }
       }
 
-      // 4. Hangar Grid (Bottom)
+      // 4. Clean Light Hangar Floor (Bottom)
       const cell = HANGAR_SIZE / s.gridSize;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-      ctx.strokeStyle = s.vipMode ? '#fbbf24' : 'rgba(56, 189, 248, 0.25)';
-      ctx.lineWidth = s.vipMode ? 3 : 1.5;
+      ctx.fillStyle = '#dbe4f0';
       roundRectPath(ctx, HANGAR_PAD - 4, HANGAR_Y - 4, HANGAR_SIZE + 8, HANGAR_SIZE + 8, 14);
       ctx.fill();
-      ctx.stroke();
+      if (s.vipMode) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
 
-      // Subtle grid lines
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      // Subtle tile seams
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
       ctx.lineWidth = 1;
       for (let g = 1; g < s.gridSize; g++) {
         const p = HANGAR_PAD + g * cell;
@@ -515,32 +500,41 @@ export function GameCanvas({
         ctx.stroke();
       }
 
-      // Asteroids
+      // Asteroids / Energy Barriers
       for (const ast of s.asteroids) {
         const ax = HANGAR_PAD + (ast.col + 0.5) * cell;
         const ay = HANGAR_Y + (ast.row + 0.5) * cell;
-        ctx.fillStyle = '#475569';
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(ax, ay, cell * 0.34, 0, Math.PI * 2);
+        const r = cell * 0.36;
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, ax - r, ay - r, r * 2, r * 2, 7);
         ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ax - r * 0.45, ay - r * 0.45);
+        ctx.lineTo(ax + r * 0.45, ay + r * 0.45);
+        ctx.moveTo(ax + r * 0.45, ay - r * 0.45);
+        ctx.lineTo(ax - r * 0.45, ay + r * 0.45);
         ctx.stroke();
       }
 
-      // Compact Ships in Hangar
+      // Compact Chunky 3D Ships in Hangar
       const flyingIds = new Set(s.flyingShips.map((f) => f.id));
-      const shipThickness = Math.min(34, cell * 0.62);
+      const shipThickness = Math.min(34, cell * 0.72);
 
       for (const ship of s.ships) {
         if (flyingIds.has(ship.id)) continue;
         const center = getShipCenter(ship, s.gridSize);
-        const shipLen = ship.length * cell - Math.max(8, cell * 0.16);
+        const shipLen = Math.min(ship.length * cell - 6, shipThickness * (ship.length === 3 ? 2.4 : 1.75));
         let ox = 0;
         if (s.blockedShipId === ship.id) {
           ox = Math.sin(now * 0.08) * 4;
         }
-        drawGlossyShip(
+        draw3DShip(
           ctx,
           center.x + ox,
           center.y,
@@ -555,10 +549,10 @@ export function GameCanvas({
         );
       }
 
-      // 5. Flying Ships (Real Waypoint Flight + Smoke Trail!)
+      // 5. Flying Ships (Real Waypoint Flight + White Smoke Trail!)
       for (let i = s.flyingShips.length - 1; i >= 0; i--) {
         const fly = s.flyingShips[i];
-        fly.progress = Math.min(1, fly.progress + 0.038 * dt);
+        fly.progress = Math.min(1, fly.progress + 0.04 * dt);
 
         const pts = fly.waypoints;
         const totalSegs = pts.length - 1;
@@ -572,16 +566,15 @@ export function GameCanvas({
         const fy = p0.y + (p1.y - p0.y) * localT;
         const fAngle = p0.angle + (p1.angle - p0.angle) * localT;
 
-        // Shrink smoothly as it approaches the dock
-        const scale = 1 - fly.progress * 0.18;
-        spawnSmoke(fx, fy, 'rgba(255,255,255,0.75)');
+        const scale = 1 - fly.progress * 0.2;
+        spawnSmoke(fx, fy, 'rgba(255,255,255,0.85)');
 
-        drawGlossyShip(
+        draw3DShip(
           ctx,
           fx,
           fy,
           shipThickness * scale,
-          (fly.ship.length * cell - 10) * (1 - fly.progress * 0.3),
+          Math.min(fly.ship.length * cell - 6, 72) * (1 - fly.progress * 0.25),
           fAngle,
           fly.ship.color,
           false,
@@ -597,23 +590,23 @@ export function GameCanvas({
         }
       }
 
-      // 6. Departing Ships (Blast off upward!)
+      // 6. Departing Ships
       for (let i = s.departingShips.length - 1; i >= 0; i--) {
         const dep = s.departingShips[i];
         dep.vy -= 0.45 * dt;
         dep.y += dep.vy * dt;
         dep.alpha -= 0.03 * dt;
 
-        spawnSmoke(dep.x, dep.y + 20, '#fde047');
+        spawnSmoke(dep.x, dep.y + 18, '#fde047');
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, dep.alpha);
-        drawGlossyShip(
+        draw3DShip(
           ctx,
           dep.x,
           dep.y,
           26,
-          dep.ship.capacity === 6 ? 54 : 44,
+          dep.ship.capacity === 6 ? 50 : 42,
           0,
           dep.ship.color,
           false,
@@ -628,7 +621,7 @@ export function GameCanvas({
         }
       }
 
-      // 7. Particles (Smoke / Thruster sparks)
+      // 7. Particles
       for (let i = particlesRef.current.length - 1; i >= 0; i--) {
         const p = particlesRef.current[i];
         p.x += p.vx * dt;
@@ -716,7 +709,6 @@ export function buildFlightWaypoints(
   else if (ship.direction === 'left') exitX = HANGAR_PAD - 14;
   else if (ship.direction === 'right') exitX = HANGAR_PAD + HANGAR_SIZE + 14;
 
-  // Route along the side/top perimeter up to the runway, then into the dock!
   const runwayEntryY = RUNWAY_Y + RUNWAY_H * 0.72;
   if (ship.direction === 'up') {
     return [
@@ -734,5 +726,4 @@ export function buildFlightWaypoints(
   ];
 }
 
-// Keep unused import check clean if needed
 export { canShipLaunch };

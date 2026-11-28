@@ -31,10 +31,10 @@ export function generateProceduralLevel(
 
   const gridSize =
     options?.gridSize ??
-    (levelNumber <= 2 ? 4 : levelNumber <= 5 ? 5 : levelNumber <= 8 ? 6 : 7);
+    (levelNumber <= 2 ? 7 : levelNumber <= 6 ? 8 : 9);
   const dockCount = options?.dockCount ?? (levelNumber % 3 === 0 ? 4 : 5);
   const targetShips =
-    options?.targetShips ?? Math.min(16, 4 + Math.floor(levelNumber * 1.2));
+    options?.targetShips ?? Math.min(26, 12 + levelNumber * 2);
   const asteroidCount =
     options?.asteroidCount ??
     (levelNumber < 4 ? 0 : Math.min(4, Math.floor((levelNumber - 2) / 2)));
@@ -216,74 +216,74 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
   generateProceduralLevel(1, {
     name: 'Primeiro Embarque',
     subtitle: 'Aprenda a liberar a pista de decolagem',
-    gridSize: 5,
+    gridSize: 7,
     dockCount: 4,
-    targetShips: 7,
+    targetShips: 12,
     asteroidCount: 0,
   }),
   createSpiralLevel(),
   generateProceduralLevel(3, {
     name: 'Tráfego Solar',
     subtitle: 'Apenas 4 docas disponíveis!',
-    gridSize: 6,
+    gridSize: 7,
     dockCount: 4,
-    targetShips: 12,
+    targetShips: 15,
     asteroidCount: 0,
   }),
   generateProceduralLevel(4, {
     name: 'Cinturão de Asteroides',
     subtitle: 'Rochas espaciais bloqueiam a passagem',
-    gridSize: 5,
+    gridSize: 8,
     dockCount: 4,
-    targetShips: 7,
+    targetShips: 17,
     asteroidCount: 2,
   }),
   generateProceduralLevel(5, {
     name: 'Estação Ômega',
-    subtitle: 'Naves pesadas de 6 lugares entram em cena',
-    gridSize: 5,
+    subtitle: 'Frota completa em manobra',
+    gridSize: 8,
     dockCount: 5,
-    targetShips: 8,
+    targetShips: 19,
     asteroidCount: 2,
   }),
   generateProceduralLevel(6, {
     name: 'Cruzamento Quântico',
     subtitle: 'Planeje duas jogadas à frente',
-    gridSize: 6,
+    gridSize: 8,
     dockCount: 4,
-    targetShips: 10,
+    targetShips: 20,
     asteroidCount: 2,
   }),
   generateProceduralLevel(7, {
     name: 'Congestionamento Estelar',
     subtitle: 'Hangar lotado, espaço apertado',
-    gridSize: 6,
+    gridSize: 8,
     dockCount: 5,
-    targetShips: 11,
+    targetShips: 22,
     asteroidCount: 3,
   }),
   generateProceduralLevel(8, {
     name: 'Núcleo da Nebulosa',
     subtitle: 'Alta densidade de naves e asteroides',
-    gridSize: 6,
+    gridSize: 9,
     dockCount: 4,
-    targetShips: 12,
+    targetShips: 24,
     asteroidCount: 3,
   }),
   generateProceduralLevel(9, {
     name: 'Operação Hiperespaço',
     subtitle: 'Frota completa em manobra',
-    gridSize: 7,
+    gridSize: 9,
     dockCount: 5,
-    targetShips: 14,
+    targetShips: 26,
     asteroidCount: 3,
   }),
   generateProceduralLevel(10, {
     name: 'Desafio Comandante',
     subtitle: 'O teste definitivo da frota orbital',
-    gridSize: 7,
+    gridSize: 9,
     dockCount: 4,
-    targetShips: 15,
+    targetShips: 28,
     asteroidCount: 4,
   }),
 ];
