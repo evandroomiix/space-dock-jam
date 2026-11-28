@@ -328,52 +328,52 @@ export function GameCanvas({
       ctx.fillStyle = '#cbd5e1';
       ctx.fillRect(0, 0, LOGICAL_W, RUNWAY_Y);
 
-      // 2. Wide Curved U-Shaped Walkway (Packed 3-row crowd!)
+      // 2. Wide Curved U-Shaped Walkway (4 abreast, matching colors per row!)
       ctx.save();
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(52, -10);
-      ctx.lineTo(52, 56);
-      ctx.bezierCurveTo(52, 118, 128, 120, LOGICAL_W / 2, 120);
-      ctx.bezierCurveTo(LOGICAL_W - 128, 120, LOGICAL_W - 52, 118, LOGICAL_W - 52, 56);
-      ctx.lineTo(LOGICAL_W - 52, -10);
+      ctx.moveTo(56, -10);
+      ctx.lineTo(56, 56);
+      ctx.bezierCurveTo(56, 118, 128, 120, LOGICAL_W / 2, 120);
+      ctx.bezierCurveTo(LOGICAL_W - 128, 120, LOGICAL_W - 56, 118, LOGICAL_W - 56, 56);
+      ctx.lineTo(LOGICAL_W - 56, -10);
 
       ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 56;
+      ctx.lineWidth = 64;
       ctx.stroke();
 
       ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 48;
+      ctx.lineWidth = 56;
       ctx.stroke();
       ctx.restore();
 
-      // Draw dense 3-lane crowd of cute astronauts along U-track
-      const visibleQ = s.queue.slice(0, 54);
+      // Draw dense 4-abreast crowd of 3D-shaded cute passengers along U-track
+      const visibleQ = s.queue.slice(0, 64);
       for (let rev = visibleQ.length - 1; rev >= 0; rev--) {
         const idx = rev;
         const color = visibleQ[idx];
         const theme = SHIP_COLORS[color];
 
-        const rowSlot = Math.floor(idx / 3);
-        const laneOffset = ((idx % 3) - 1) * 12; // -12, 0, +12 across the wide path
+        const rowSlot = Math.floor(idx / 4);
+        const laneOffset = ((idx % 4) - 1.5) * 11; // 4 per row!
 
         let ax = LOGICAL_W / 2 + laneOffset;
         let ay = 114;
 
         if (rowSlot === 0) {
-          ay = 114 + Math.sin(now * 0.008 + idx) * 1.5;
-        } else if (rowSlot <= 9) {
-          const t = rowSlot / 9;
+          ay = 114 + Math.sin(now * 0.008 + idx * 0.3) * 1.2;
+        } else if (rowSlot <= 8) {
+          const t = rowSlot / 8;
           const angle = Math.PI * 0.5 + t * Math.PI * 0.78;
-          const rX = 168 + laneOffset;
-          const rY = 56 + laneOffset * 0.6;
+          const rX = 164 + laneOffset;
+          const rY = 56 + laneOffset * 0.55;
           ax = LOGICAL_W / 2 + Math.cos(angle) * rX;
           ay = 58 + Math.sin(angle) * rY - (t > 0.72 ? (t - 0.72) * 145 : 0);
         } else {
-          const t = (rowSlot - 9) / 9;
+          const t = (rowSlot - 8) / 8;
           const angle = Math.PI * 0.5 - t * Math.PI * 0.78;
-          const rX = 168 + laneOffset;
-          const rY = 56 + laneOffset * 0.6;
+          const rX = 164 + laneOffset;
+          const rY = 56 + laneOffset * 0.55;
           ax = LOGICAL_W / 2 + Math.cos(angle) * rX;
           ay = 58 + Math.sin(angle) * rY - (t > 0.72 ? (t - 0.72) * 145 : 0);
         }
@@ -381,21 +381,26 @@ export function GameCanvas({
         ctx.save();
         ctx.translate(ax, ay);
 
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+        // Soft drop shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
         ctx.beginPath();
-        ctx.arc(0, 2.5, 6.5, 0, Math.PI * 2);
+        ctx.arc(1, 3, 6.2, 0, Math.PI * 2);
         ctx.fill();
 
+        // Rounded shoulders/body
         ctx.fillStyle = theme.solid;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+        ctx.ellipse(0, 2.5, 6.2, 4.2, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
 
-        ctx.fillStyle = '#0f172a';
-        roundRectPath(ctx, -3.5, -2.5, 7, 3.2, 1.5);
+        // 3D Glossy Head
+        const headGrad = ctx.createRadialGradient(-1.8, -2.5, 1, 0, 0, 6);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(0.35, theme.border);
+        headGrad.addColorStop(1, theme.solid);
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.arc(0, -1.2, 5.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -564,7 +569,12 @@ export function GameCanvas({
 
         const fx = p0.x + (p1.x - p0.x) * localT;
         const fy = p0.y + (p1.y - p0.y) * localT;
-        const fAngle = p0.angle + (p1.angle - p0.angle) * localT;
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const fAngle =
+          segIdx === totalSegs - 1 && localT > 0.7
+            ? p1.angle
+            : Math.atan2(dy, dx) + Math.PI / 2;
 
         const scale = 1 - fly.progress * 0.2;
         spawnSmoke(fx, fy, 'rgba(255,255,255,0.85)');

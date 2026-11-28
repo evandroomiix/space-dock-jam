@@ -110,30 +110,12 @@ export function generateProceduralLevel(
       continue;
     }
 
-    // Build a guaranteed-solvable astronaut queue from the valid launchOrder!
-    // We simulate docking ships in launchOrder (keeping at most `dockCount` active)
-    // and interleaving their passengers slightly so it feels like a real puzzle.
+    // Build a guaranteed-solvable astronaut queue from the valid launchOrder
+    // in clean groups of 4 (so each 4-wide row has matching colors like the reference!)
     const queue: ShipColor[] = [];
-    const activeDocks: { color: ShipColor; left: number }[] = [];
-    let nextShipIdx = 0;
-
-    while (nextShipIdx < launchOrder.length || activeDocks.length > 0) {
-      while (activeDocks.length < Math.min(2, dockCount) && nextShipIdx < launchOrder.length) {
-        const s = launchOrder[nextShipIdx++];
-        activeDocks.push({ color: s.color, left: s.capacity });
-      }
-
-      if (activeDocks.length === 0) break;
-
-      // Pick a docked ship to emit 1..2 passengers
-      const dIdx = randInt(0, activeDocks.length - 1);
-      const burst = Math.min(activeDocks[dIdx].left, randInt(1, 2));
-      for (let b = 0; b < burst; b++) {
-        queue.push(activeDocks[dIdx].color);
-      }
-      activeDocks[dIdx].left -= burst;
-      if (activeDocks[dIdx].left <= 0) {
-        activeDocks.splice(dIdx, 1);
+    for (const s of launchOrder) {
+      for (let b = 0; b < s.capacity; b++) {
+        queue.push(s.color);
       }
     }
 
