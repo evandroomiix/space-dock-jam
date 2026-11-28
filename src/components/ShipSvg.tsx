@@ -8,12 +8,12 @@ interface ShipSvgProps {
   capacity: number;
   boarded?: number;
   isLaunching?: boolean;
+  showArrow?: boolean;
 }
 
 /**
- * Detailed top-down SVG Spaceship.
- * Drawn facing UP by default, then rotated cleanly to match `direction`
- * without stretching on horizontal ships.
+ * Chunky 3D-style top-down Spaceship with a crisp white directional arrow
+ * on the roof, glossy cockpit, side fins, and 3D hull depth.
  */
 export function ShipSvg({
   color,
@@ -22,12 +22,13 @@ export function ShipSvg({
   capacity,
   boarded = 0,
   isLaunching = false,
+  showArrow = true,
 }: ShipSvgProps) {
   const theme = SHIP_COLORS[color];
   const isHeavy = length === 3;
   const isHorizontal = direction === 'left' || direction === 'right';
-  const height = isHeavy ? 156 : 104;
-  const width = 52;
+  const height = isHeavy ? 144 : 96;
+  const width = 54;
 
   const rotation =
     direction === 'up'
@@ -38,10 +39,7 @@ export function ShipSvg({
           ? 180
           : 270;
 
-  const rows = capacity / 2;
-  const seatStartY = isHeavy ? 50 : 40;
-  const seatGapY = isHeavy ? 24 : 20;
-  const gradId = `hull-${color}-${length}-${direction}`;
+  const gradId = `hull3d-${color}-${length}-${direction}`;
 
   return (
     <div
@@ -64,132 +62,128 @@ export function ShipSvg({
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor={theme.border} />
-            <stop offset="55%" stopColor={theme.solid} />
-            <stop offset="100%" stopColor="#0f172a" stopOpacity="0.4" />
+            <stop offset="50%" stopColor={theme.solid} />
+            <stop offset="100%" stopColor="#0f172a" stopOpacity="0.45" />
           </linearGradient>
         </defs>
 
-        {/* Thruster flames when launching / departing */}
+        {/* Thruster exhaust / smoke when launching */}
         {isLaunching && (
           <g className="thruster-flame">
+            <circle cx="19" cy={height + 10} r="7" fill="rgba(255,255,255,0.75)" />
+            <circle cx="35" cy={height + 14} r="6" fill="rgba(255,255,255,0.65)" />
             <path
-              d={`M 13 ${height - 6} L 17 ${height + 24} L 21 ${height - 6} Z`}
+              d={`M 16 ${height - 6} L 20 ${height + 24} L 24 ${height - 6} Z`}
               fill="#fde047"
             />
             <path
-              d={`M 31 ${height - 6} L 35 ${height + 24} L 39 ${height - 6} Z`}
+              d={`M 30 ${height - 6} L 34 ${height + 24} L 38 ${height - 6} Z`}
               fill="#fb923c"
-            />
-            <path
-              d={`M 20 ${height - 6} L 26 ${height + 34} L 32 ${height - 6} Z`}
-              fill="#38bdf8"
-              opacity="0.95"
             />
           </g>
         )}
 
-        {/* Side wings */}
+        {/* 3D Drop Shadow / Bottom Hull Thickness */}
+        <rect
+          x="7"
+          y="10"
+          width={width - 14}
+          height={height - 12}
+          rx="14"
+          fill="rgba(2, 6, 23, 0.6)"
+        />
+
+        {/* Side fins */}
         <path
-          d={`M 9 ${height * 0.42} L 1 ${height * 0.68} L 1 ${height * 0.85} L 10 ${height * 0.78} Z`}
+          d={`M 9 ${height * 0.45} L 2 ${height * 0.65} L 2 ${height * 0.85} L 10 ${height * 0.8} Z`}
           fill={theme.solid}
-          stroke={theme.border}
+          stroke="#ffffff"
+          strokeOpacity="0.55"
           strokeWidth="1.5"
         />
         <path
-          d={`M ${width - 9} ${height * 0.42} L ${width - 1} ${height * 0.68} L ${width - 1} ${height * 0.85} L ${width - 10} ${height * 0.78} Z`}
+          d={`M ${width - 9} ${height * 0.45} L ${width - 2} ${height * 0.65} L ${width - 2} ${height * 0.85} L ${width - 10} ${height * 0.8} Z`}
           fill={theme.solid}
-          stroke={theme.border}
+          stroke="#ffffff"
+          strokeOpacity="0.55"
           strokeWidth="1.5"
         />
 
-        {/* Engine nozzles */}
+        {/* Main 3D Hull */}
         <rect
-          x="13"
-          y={height - 10}
-          width="8"
-          height="7"
-          rx="2"
-          fill="#334155"
-          stroke="#94a3b8"
-          strokeWidth="1"
-        />
-        <rect
-          x="31"
-          y={height - 10}
-          width="8"
-          height="7"
-          rx="2"
-          fill="#334155"
-          stroke="#94a3b8"
-          strokeWidth="1"
-        />
-
-        {/* Main fuselage */}
-        <path
-          d={`
-            M 26 4
-            C 38 14, 43 28, 43 44
-            L 43 ${height - 14}
-            Q 43 ${height - 7} 35 ${height - 7}
-            L 17 ${height - 7}
-            Q 9 ${height - 7} 9 ${height - 14}
-            L 9 44
-            C 9 28, 14 14, 26 4
-            Z
-          `}
+          x="7"
+          y="4"
+          width={width - 14}
+          height={height - 12}
+          rx="14"
           fill={`url(#${gradId})`}
           stroke={theme.border}
-          strokeWidth="2"
+          strokeWidth="2.5"
         />
 
-        {/* Cockpit windshield */}
+        {/* Glossy Roof Highlight */}
+        <rect
+          x="12"
+          y="28"
+          width={width - 24}
+          height={height - 46}
+          rx="9"
+          fill="rgba(255, 255, 255, 0.16)"
+        />
+
+        {/* Front Cockpit Windshield */}
         <path
-          d="M 26 11 C 32 16, 35 23, 35 30 L 17 30 C 17 23, 20 16, 26 11 Z"
+          d="M 14 14 Q 27 8 40 14 L 38 24 Q 27 21 16 24 Z"
           fill="#0f172a"
           stroke="#e2e8f0"
-          strokeWidth="1.5"
+          strokeWidth="1.8"
         />
         <path
-          d="M 22 16 Q 26 13 30 16"
+          d="M 19 15 Q 27 12 35 15"
           fill="none"
           stroke="#38bdf8"
-          strokeWidth="1.8"
+          strokeWidth="2"
           strokeLinecap="round"
         />
 
-        {/* Passenger seats / windows */}
-        {Array.from({ length: rows }).map((_, rIdx) => {
-          const y = seatStartY + rIdx * seatGapY;
-          return [0, 1].map((cIdx) => {
-            const seatNum = rIdx * 2 + cIdx;
-            const isOccupied = seatNum < boarded;
-            const x = cIdx === 0 ? 15 : 29;
-            return (
-              <g key={seatNum}>
+        {/* Crisp White Directional Arrow on the Roof (Bus Fever style!) */}
+        {showArrow && (
+          <g transform={`translate(${width / 2}, ${height * 0.56})`}>
+            <path
+              d="M 0 -18 L 12 -3 L 5 -3 L 5 16 L -5 16 L -5 -3 L -12 -3 Z"
+              fill="#ffffff"
+              stroke="rgba(15, 23, 42, 0.35)"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </g>
+        )}
+
+        {/* Seat Pips when docked (if not showing arrow) */}
+        {!showArrow && (
+          <g>
+            {Array.from({ length: capacity }).map((_, i) => {
+              const col = i % 2;
+              const row = Math.floor(i / 2);
+              const x = col === 0 ? 15 : 29;
+              const y = 34 + row * (isHeavy ? 26 : 22);
+              const filled = i < boarded;
+              return (
                 <rect
+                  key={i}
                   x={x}
                   y={y}
-                  width="8"
-                  height="11"
-                  rx="3"
-                  fill={isOccupied ? '#f8fafc' : 'rgba(15, 23, 42, 0.58)'}
-                  stroke="rgba(255,255,255,0.45)"
-                  strokeWidth="1"
+                  width="10"
+                  height="14"
+                  rx="4"
+                  fill={filled ? '#ffffff' : 'rgba(15, 23, 42, 0.55)'}
+                  stroke="rgba(255,255,255,0.65)"
+                  strokeWidth="1.2"
                 />
-                {isOccupied && (
-                  <rect
-                    x={x + 1.5}
-                    y={y + 2}
-                    width="5"
-                    height="3.5"
-                    rx="1.5"
-                    fill="#0f172a"
-                  />
-                )}
-              </g>
-            );
-          });
-        })}
+              );
+            })}
+          </g>
+        )}
       </svg>
     </div>
   );

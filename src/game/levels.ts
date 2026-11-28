@@ -172,6 +172,46 @@ export function generateProceduralLevel(
   };
 }
 
+function createSpiralLevel(): LevelConfig {
+  const ships: Ship[] = [
+    { id: 'sp-1', color: 'cyan', row: 0, col: 0, length: 2, direction: 'right', capacity: 4 },
+    { id: 'sp-2', color: 'magenta', row: 0, col: 2, length: 2, direction: 'right', capacity: 4 },
+    { id: 'sp-3', color: 'amber', row: 0, col: 4, length: 2, direction: 'right', capacity: 4 },
+    { id: 'sp-4', color: 'emerald', row: 1, col: 5, length: 2, direction: 'down', capacity: 4 },
+    { id: 'sp-5', color: 'violet', row: 3, col: 5, length: 2, direction: 'down', capacity: 4 },
+    { id: 'sp-6', color: 'cyan', row: 5, col: 0, length: 2, direction: 'left', capacity: 4 },
+    { id: 'sp-7', color: 'magenta', row: 5, col: 2, length: 2, direction: 'left', capacity: 4 },
+    { id: 'sp-8', color: 'amber', row: 5, col: 4, length: 2, direction: 'left', capacity: 4 },
+    { id: 'sp-9', color: 'emerald', row: 1, col: 0, length: 2, direction: 'up', capacity: 4 },
+    { id: 'sp-10', color: 'violet', row: 3, col: 0, length: 2, direction: 'up', capacity: 4 },
+    { id: 'sp-11', color: 'cyan', row: 1, col: 1, length: 2, direction: 'right', capacity: 4 },
+    { id: 'sp-12', color: 'magenta', row: 1, col: 3, length: 2, direction: 'down', capacity: 4 },
+    { id: 'sp-13', color: 'amber', row: 2, col: 1, length: 2, direction: 'down', capacity: 4 },
+    { id: 'sp-14', color: 'emerald', row: 3, col: 2, length: 2, direction: 'right', capacity: 4 },
+    { id: 'sp-15', color: 'violet', row: 4, col: 1, length: 2, direction: 'left', capacity: 4 },
+    { id: 'sp-16', color: 'cyan', row: 4, col: 3, length: 2, direction: 'right', capacity: 4 },
+  ];
+
+  // Valid peel order: sp-3, sp-2, sp-6, sp-7, sp-9, sp-8, sp-1, sp-10, sp-5, sp-4, sp-15, sp-16, sp-14, sp-12, sp-11, sp-13
+  const order = ['sp-3', 'sp-2', 'sp-6', 'sp-7', 'sp-9', 'sp-8', 'sp-1', 'sp-10', 'sp-5', 'sp-4', 'sp-15', 'sp-16', 'sp-14', 'sp-12', 'sp-11', 'sp-13'];
+  const queue: ShipColor[] = [];
+  for (const id of order) {
+    const s = ships.find((x) => x.id === id)!;
+    for (let i = 0; i < s.capacity; i++) queue.push(s.color);
+  }
+
+  return {
+    id: 2,
+    name: 'Espiral Orbital',
+    subtitle: 'Desmonte a espiral de fora para dentro',
+    gridSize: 6,
+    dockCount: 4,
+    ships,
+    asteroids: [],
+    queue,
+  };
+}
+
 export const CAMPAIGN_LEVELS: LevelConfig[] = [
   generateProceduralLevel(1, {
     name: 'Primeiro Embarque',
@@ -181,14 +221,7 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     targetShips: 4,
     asteroidCount: 0,
   }),
-  generateProceduralLevel(2, {
-    name: 'Órbita Cruzada',
-    subtitle: 'Atenção à ordem dos astronautas na fila',
-    gridSize: 4,
-    dockCount: 4,
-    targetShips: 5,
-    asteroidCount: 0,
-  }),
+  createSpiralLevel(),
   generateProceduralLevel(3, {
     name: 'Tráfego Solar',
     subtitle: 'Apenas 4 docas disponíveis!',
