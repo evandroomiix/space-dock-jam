@@ -1,9 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   CheckCircle2,
   HelpCircle,
   Layers,
@@ -15,6 +11,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { AstronautSvg } from './components/AstronautSvg';
+import { ShipSvg } from './components/ShipSvg';
 import { SHIP_COLORS } from './game/colors';
 import {
   canShipLaunch,
@@ -25,7 +23,6 @@ import {
 import { CAMPAIGN_LEVELS, getLevel } from './game/levels';
 import { sfx } from './game/sound';
 import type {
-  Direction,
   DockShip,
   GameSnapshot,
   GameStatus,
@@ -60,19 +57,6 @@ function loadProgress(): SavedProgress {
   return { currentLevel: 1, completedLevels: [] };
 }
 
-function DirectionIcon({ dir }: { dir: Direction }) {
-  switch (dir) {
-    case 'up':
-      return <ArrowUp size={16} strokeWidth={2.8} />;
-    case 'down':
-      return <ArrowDown size={16} strokeWidth={2.8} />;
-    case 'left':
-      return <ArrowLeft size={16} strokeWidth={2.8} />;
-    case 'right':
-      return <ArrowRight size={16} strokeWidth={2.8} />;
-  }
-}
-
 export function App() {
   const initialProgress = useMemo(() => loadProgress(), []);
   const [levelId, setLevelId] = useState<number>(initialProgress.currentLevel);
@@ -91,6 +75,10 @@ export function App() {
   const [moves, setMoves] = useState(0);
   const [status, setStatus] = useState<GameStatus>('playing');
 
+  const [launchingIds, setLaunchingIds] = useState<string[]>([]);
+  const [departingDocks, setDepartingDocks] = useState<
+    Record<number, DockShip>
+  >({});
   const [blockedShipId, setBlockedShipId] = useState<string | null>(null);
   const [docksShake, setDocksShake] = useState(false);
   const [hintShipId, setHintShipId] = useState<string | null>(null);
@@ -98,6 +86,15 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [showLevels, setShowLevels] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((t) => window.clearTimeout(t));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -109,19 +106,25 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const startLevel = useCallback((targetId: number) => {
-    const nextLvl = getLevel(targetId);
-    setLevelId(targetId);
-    setShips(nextLvl.ships);
-    setDocks(Array.from({ length: nextLvl.dockCount }, () => null));
-    setQueue(nextLvl.queue);
-    setHistory([]);
-    setMoves(0);
-    setStatus('playing');
-    setHintShipId(null);
-    setBlockedShipId(null);
-    setShowLevels(false);
-  }, []);
+  const startLevel = useCallback(
+    (targetId: number) => {
+      clearTimers();
+      const nextLvl = getLevel(targetId);
+      setLevelId(targetId);
+      setShips(nextLvl.ships);
+      setDocks(Array.from({ length: nextLvl.dockCount }, () => null));
+      setQueue(nextLvl.queue);
+      setHistory([]);
+      setMoves(0);
+      setStatus('playing');
+      setLaunchingIds([]);
+      setDepartingDocks({});
+      setHintShipId(null);
+      setBlockedShipId(null);
+      setShowLevels(false);
+    },
+    [clearTimers]
+  );
 
   useEffect(() => {
     try {
@@ -141,12 +144,15 @@ export function App() {
   };
 
   const handleShipClick = (ship: Ship) => {
-    if (status !== 'playing') return;
+    if (status !== 'playing' || launchingIds.includes(ship.id)) return;
 
-    const freeDockIdx = docks.findIndex((d) => d === null);
+    const freeDockIdx = docks.findIndex(
+      (d, idx) => d === null && !departingDocks[idx]
+    );
+    const activeShips = ships.filter((s) => !launchingIds.includes(s.id));
     const launchable = canShipLaunch(
       ship,
-      ships,
+      activeShips,
       level.gridSize,
       level.asteroids
     );
@@ -154,7 +160,7 @@ export function App() {
     if (!launchable) {
       sfx.playBlocked();
       setBlockedShipId(ship.id);
-      setTimeout(() => setBlockedShipId(null), 380);
+      setTimeout(() => setBlockedShipId(null), 350);
       showToast('Pista obstruída! Libere o caminho à frente primeiro.');
       return;
     }
@@ -167,7 +173,7 @@ export function App() {
       return;
     }
 
-    // Save undo snapshot
+    // Save undo snapshot before launch
     setHistory((prev) => [
       ...prev,
       {
@@ -178,68 +184,111 @@ export function App() {
       },
     ]);
     setHintShipId(null);
-
     sfx.playLaunch();
 
-    const nextShips = ships.filter((s) => s.id !== ship.id);
-    const nextDocks = docks.map((d) => (d ? { ...d } : null));
-    nextDocks[freeDockIdx] = {
-      id: ship.id,
-      color: ship.color,
-      capacity: ship.capacity,
-      boarded: 0,
-    };
+    // Step 1: Animate ship flying off the hangar grid
+    setLaunchingIds((prev) => [...prev, ship.id]);
 
-    const boarding = processBoarding(nextDocks, queue);
-    if (boarding.boardedCount > 0) {
-      setTimeout(() => sfx.playBoard(), 110);
-    }
-    if (boarding.departedColors.length > 0) {
-      setTimeout(() => sfx.playDepart(), 200);
-    }
+    const tLaunch = window.setTimeout(() => {
+      setLaunchingIds((prev) => prev.filter((id) => id !== ship.id));
 
-    setShips(nextShips);
-    setDocks(boarding.docks);
-    setQueue(boarding.queue);
-    setMoves((m) => m + 1);
+      setShips((currShips) => {
+        const nextShips = currShips.filter((s) => s.id !== ship.id);
 
-    if (boarding.queue.length === 0 && nextShips.length === 0) {
-      setStatus('won');
-      setTimeout(() => sfx.playWin(), 240);
-      setCompletedLevels((prev) =>
-        prev.includes(level.id) ? prev : [...prev, level.id]
-      );
-      return;
-    }
+        setDocks((currDocks) => {
+          const targetIdx = currDocks.findIndex((d) => d === null);
+          if (targetIdx === -1) return currDocks;
 
-    if (
-      isStuck(
-        nextShips,
-        boarding.docks,
-        boarding.queue,
-        level.gridSize,
-        level.asteroids
-      )
-    ) {
-      setStatus('lost');
-      setTimeout(() => sfx.playLose(), 220);
-    }
+          const landedDocks = currDocks.map((d) => (d ? { ...d } : null));
+          landedDocks[targetIdx] = {
+            id: ship.id,
+            color: ship.color,
+            capacity: ship.capacity,
+            boarded: 0,
+          };
+
+          setQueue((currQueue) => {
+            const boarding = processBoarding(landedDocks, currQueue);
+
+            if (boarding.boardedCount > 0) {
+              sfx.playBoard();
+            }
+
+            // Detect any dock that just became full so we can animate its blast-off
+            landedDocks.forEach((ld, idx) => {
+              if (ld && boarding.docks[idx] === null) {
+                sfx.playDepart();
+                const fullCopy: DockShip = { ...ld, boarded: ld.capacity };
+                setDepartingDocks((prev) => ({ ...prev, [idx]: fullCopy }));
+                const tDep = window.setTimeout(() => {
+                  setDepartingDocks((prev) => {
+                    const copy = { ...prev };
+                    delete copy[idx];
+                    return copy;
+                  });
+                }, 420);
+                timersRef.current.push(tDep);
+              }
+            });
+
+            setDocks(boarding.docks);
+
+            if (boarding.queue.length === 0 && nextShips.length === 0) {
+              const tWin = window.setTimeout(() => {
+                setStatus('won');
+                sfx.playWin();
+                setCompletedLevels((prev) =>
+                  prev.includes(level.id) ? prev : [...prev, level.id]
+                );
+              }, 350);
+              timersRef.current.push(tWin);
+            } else if (
+              isStuck(
+                nextShips,
+                boarding.docks,
+                boarding.queue,
+                level.gridSize,
+                level.asteroids
+              )
+            ) {
+              const tLose = window.setTimeout(() => {
+                setStatus('lost');
+                sfx.playLose();
+              }, 350);
+              timersRef.current.push(tLose);
+            }
+
+            return boarding.queue;
+          });
+
+          return landedDocks;
+        });
+
+        return nextShips;
+      });
+
+      setMoves((m) => m + 1);
+    }, 260);
+
+    timersRef.current.push(tLaunch);
   };
 
   const handleUndo = () => {
-    if (history.length === 0) return;
+    if (history.length === 0 || launchingIds.length > 0) return;
+    clearTimers();
     const last = history[history.length - 1];
     setShips(last.ships);
     setDocks(last.docks);
     setQueue(last.queue);
     setMoves(last.moves);
     setHistory((prev) => prev.slice(0, -1));
+    setDepartingDocks({});
     setStatus('playing');
     setHintShipId(null);
   };
 
   const handleHint = () => {
-    if (status !== 'playing') return;
+    if (status !== 'playing' || launchingIds.length > 0) return;
     const result = solveFromState(
       ships,
       docks,
@@ -252,7 +301,6 @@ export function App() {
       setHintShipId(result.hintShipId);
       showToast('Dica: lance a nave destacada em dourado!');
     } else {
-      // Fallback: pick any launchable ship whose color is earliest in queue
       const launchable = ships.filter((s) =>
         canShipLaunch(s, ships, level.gridSize, level.asteroids)
       );
@@ -269,7 +317,7 @@ export function App() {
   };
 
   const cellPct = 100 / level.gridSize;
-  const visibleQueue = queue.slice(0, 10);
+  const visibleQueue = queue.slice(0, 11);
   const extraQueueCount = Math.max(0, queue.length - visibleQueue.length);
 
   return (
@@ -335,19 +383,13 @@ export function App() {
             </span>
           ) : (
             <>
-              {visibleQueue.map((color, idx) => {
-                const theme = SHIP_COLORS[color];
-                return (
-                  <div
-                    key={`${idx}-${color}`}
-                    className={`astronaut ${idx === 0 ? 'first' : ''}`}
-                    style={{ background: theme.bg }}
-                    title={`Astronauta ${theme.name}`}
-                  >
-                    <div className="astronaut-visor" />
-                  </div>
-                );
-              })}
+              {visibleQueue.map((color, idx) => (
+                <AstronautSvg
+                  key={`${idx}-${color}`}
+                  color={color}
+                  isFirst={idx === 0}
+                />
+              ))}
               {extraQueueCount > 0 && (
                 <span className="queue-more">+{extraQueueCount}</span>
               )}
@@ -364,7 +406,10 @@ export function App() {
         }}
       >
         {docks.map((dock, idx) => {
-          if (!dock) {
+          const departing = departingDocks[idx];
+          const activeDock = departing ?? dock;
+
+          if (!activeDock) {
             return (
               <div
                 key={idx}
@@ -375,33 +420,27 @@ export function App() {
             );
           }
 
-          const theme = SHIP_COLORS[dock.color];
+          const theme = SHIP_COLORS[activeDock.color];
           return (
             <div
-              key={idx}
-              className={`dock-slot occupied ${docksShake ? 'shake' : ''}`}
+              key={`${idx}-${activeDock.id}`}
+              className={`dock-slot occupied ${departing ? 'departing' : ''} ${
+                docksShake ? 'shake' : ''
+              }`}
               style={{ borderColor: theme.border }}
             >
-              <div
-                className="dock-ship-badge"
-                style={{
-                  background: theme.bg,
-                  borderColor: theme.border,
-                  color: '#fff',
-                }}
-              >
-                <Rocket size={13} />
-                <span>
-                  {dock.boarded}/{dock.capacity}
-                </span>
+              <div className="dock-ship-visual">
+                <ShipSvg
+                  color={activeDock.color}
+                  length={activeDock.capacity === 6 ? 3 : 2}
+                  direction="up"
+                  capacity={activeDock.capacity}
+                  boarded={activeDock.boarded}
+                  isLaunching={Boolean(departing)}
+                />
               </div>
-              <div className="seat-pips">
-                {Array.from({ length: dock.capacity }).map((_, pIdx) => (
-                  <span
-                    key={pIdx}
-                    className={`seat-pip ${pIdx < dock.boarded ? 'filled' : ''}`}
-                  />
-                ))}
+              <div className="dock-counter">
+                {activeDock.boarded}/{activeDock.capacity}
               </div>
             </div>
           );
@@ -447,19 +486,15 @@ export function App() {
           {ships.map((ship) => {
             const isVertical =
               ship.direction === 'up' || ship.direction === 'down';
-            const theme = SHIP_COLORS[ship.color];
-            const launchable = canShipLaunch(
-              ship,
-              ships,
-              level.gridSize,
-              level.asteroids
-            );
+            const isLaunching = launchingIds.includes(ship.id);
 
             return (
               <button
                 key={ship.id}
                 onClick={() => handleShipClick(ship)}
-                className={`ship-btn ${blockedShipId === ship.id ? 'blocked' : ''} ${
+                className={`ship-btn ${
+                  isLaunching ? `launching launching-${ship.direction}` : ''
+                } ${blockedShipId === ship.id ? 'blocked' : ''} ${
                   hintShipId === ship.id ? 'hinted' : ''
                 }`}
                 style={{
@@ -468,34 +503,15 @@ export function App() {
                   width: `${(isVertical ? 1 : ship.length) * cellPct}%`,
                   height: `${(isVertical ? ship.length : 1) * cellPct}%`,
                 }}
-                aria-label={`Nave ${theme.name} com ${ship.capacity} lugares apontando para ${ship.direction}`}
+                aria-label={`Nave ${SHIP_COLORS[ship.color].name} com ${ship.capacity} lugares`}
               >
-                <div
-                  className={`ship-body ${isVertical ? 'vertical' : ''} ${
-                    launchable ? 'launchable' : ''
-                  }`}
-                  style={{
-                    background: theme.bg,
-                    borderColor: theme.border,
-                    boxShadow: launchable
-                      ? `0 0 14px ${theme.glow}`
-                      : '0 4px 10px rgba(0,0,0,0.45)',
-                  }}
-                >
-                  {(ship.direction === 'up' || ship.direction === 'left') && (
-                    <span className="ship-arrow">
-                      <DirectionIcon dir={ship.direction} />
-                    </span>
-                  )}
-
-                  <span className="ship-cap">{ship.capacity}</span>
-
-                  {(ship.direction === 'down' || ship.direction === 'right') && (
-                    <span className="ship-arrow">
-                      <DirectionIcon dir={ship.direction} />
-                    </span>
-                  )}
-                </div>
+                <ShipSvg
+                  color={ship.color}
+                  length={ship.length}
+                  direction={ship.direction}
+                  capacity={ship.capacity}
+                  isLaunching={isLaunching}
+                />
               </button>
             );
           })}
@@ -507,7 +523,7 @@ export function App() {
         <button
           className="action-btn"
           onClick={handleUndo}
-          disabled={history.length === 0}
+          disabled={history.length === 0 || launchingIds.length > 0}
         >
           <Undo2 size={17} />
           <span>Desfazer</span>
@@ -515,7 +531,7 @@ export function App() {
         <button
           className="action-btn hint"
           onClick={handleHint}
-          disabled={status !== 'playing'}
+          disabled={status !== 'playing' || launchingIds.length > 0}
         >
           <Lightbulb size={17} />
           <span>Dica</span>
@@ -632,15 +648,15 @@ export function App() {
               <p style={{ marginBottom: 8 }}>
                 <strong>1. Lance as naves:</strong> Toque em uma nave para
                 enviá-la para uma doca livre. Ela só pode sair se não houver
-                outra nave ou asteroide na direção da seta.
+                outra nave ou asteroide à frente do bico dela.
               </p>
               <p style={{ marginBottom: 8 }}>
-                <strong>2. Embarque automático:</strong> Astronautas da fila
-                entram automaticamente nas docas da mesma cor.
+                <strong>2. Embarque automático:</strong> Os astronautas da fila
+                entram automaticamente nos assentos da nave da mesma cor.
               </p>
               <p>
-                <strong>3. Decolagem:</strong> Quando uma nave completa todos os
-                assentos (4 ou 6), ela decola e libera a doca!
+                <strong>3. Decolagem:</strong> Quando todos os assentos (4 ou 6)
+                são preenchidos, a nave decola para o espaço e libera a doca!
               </p>
             </div>
             <button
