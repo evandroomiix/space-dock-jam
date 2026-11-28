@@ -216,18 +216,18 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
   generateProceduralLevel(1, {
     name: 'Primeiro Embarque',
     subtitle: 'Aprenda a liberar a pista de decolagem',
-    gridSize: 4,
+    gridSize: 5,
     dockCount: 4,
-    targetShips: 4,
+    targetShips: 7,
     asteroidCount: 0,
   }),
   createSpiralLevel(),
   generateProceduralLevel(3, {
     name: 'Tráfego Solar',
     subtitle: 'Apenas 4 docas disponíveis!',
-    gridSize: 5,
+    gridSize: 6,
     dockCount: 4,
-    targetShips: 7,
+    targetShips: 12,
     asteroidCount: 0,
   }),
   generateProceduralLevel(4, {
