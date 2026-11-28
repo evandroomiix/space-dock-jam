@@ -51,7 +51,6 @@ const LOGICAL_W = 440;
 const LOGICAL_H = 660;
 
 // Zone constants
-const QUEUE_H = 132;
 const RUNWAY_Y = 132;
 const RUNWAY_H = 88;
 const HANGAR_Y = 232;
